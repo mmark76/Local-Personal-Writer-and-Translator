@@ -92,12 +92,10 @@ el("writer-engine").addEventListener("change", () => {
     : "Το Ollama χρησιμοποιεί το μοντέλο που επέλεξες σε αυτή τη στήλη.";
   status("");
 });
-["source-language", "output-language"].forEach(id => el(id).addEventListener("change", () => {
-  if ((el("source-language").value !== "el" || el("output-language").value !== "el") && el("writer-engine").value === "nlg") {
-    el("writer-engine").value = "ollama";
-    el("writer-engine").dispatchEvent(new Event("change"));
-  }
-}));
+function offlineWriterPair() {
+  const language = el("source-language").value;
+  return ["el", "en"].includes(language) && language === el("output-language").value;
+}
 const columnSizes = ["minmax(250px, .92fr)", "minmax(330px, 1.17fr)", "minmax(280px, 1fr)"];
 const columnButtons = [...document.querySelectorAll(".panel-toggle")];
 function updateColumns() {
