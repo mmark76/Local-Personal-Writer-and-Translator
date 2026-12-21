@@ -1,4 +1,4 @@
-"""Conservative, deterministic formatting of Greek notes; no inference services."""
+"""Conservative, deterministic formatting of Greek and English notes; no inference services."""
 import re
 
 # A marker is removed only for top-level bullet lines with explicit final
@@ -20,12 +20,20 @@ def explicitly_finished(text):
     return bool(ENDING.search(text)) and not text.endswith(("...", "…"))
 
 
-def form_sentence(line):
+def form_sentence(line, language="el"):
     """Use the author's punctuation as the only signal for joining bullets."""
     match = BULLET.fullmatch(line)
     if not match:
         return line, False
     content = match.group(3)
+    if language == "en":
+        purpose = re.fullmatch(r"Purpose:\s+(to\s+\S.*)", content, re.IGNORECASE)
+        if purpose and not purpose.group(1).endswith(("?", "!", "...", "…")):
+            statement = "The purpose is " + purpose.group(1)
+            return statement if explicitly_finished(statement) else statement + ".", True
+        if not explicitly_finished(content):
+            return line, False
+        return content, True
     purpose = PURPOSE.fullmatch(content)
     if purpose:
         statement = "Σκοπός της εργασίας είναι " + purpose.group(1)
@@ -39,7 +47,7 @@ def form_sentence(line):
     return content, True
 
 
-def organize_paragraphs(lines):
+def organize_paragraphs(lines, language="el"):
     """Join adjacent finished bullets only; retain all other lines verbatim."""
     result, group = [], []
     partial = False
@@ -50,7 +58,7 @@ def organize_paragraphs(lines):
             group.clear()
 
     for line in lines:
-        sentence, joinable = form_sentence(line)
+        sentence, joinable = form_sentence(line, language)
         if joinable:
             group.append(sentence)
         else:
@@ -62,7 +70,9 @@ def organize_paragraphs(lines):
     return "\n".join(result), partial
 
 
-def generate(text):
+def generate(text, language="el"):
     """Return a reviewable result without adding facts or changing wording."""
-    output, partial = organize_paragraphs(parse_notes(text))
+    if language not in ("el", "en"):
+        raise ValueError("Unsupported Offline NLG language.")
+    output, partial = organize_paragraphs(parse_notes(text), language)
     return {"text": output, "partial": partial}

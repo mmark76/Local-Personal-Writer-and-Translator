@@ -1,6 +1,6 @@
 # Local Personal Writer and Translator
 
-An early local prototype is under development for a personal, single-user Windows project. It can create a Greek draft from notes and translate between Greek and English using local engines, with separate fields and human approval. Quality and full release readiness are not yet verified.
+An early local prototype is under development for a personal, single-user Windows project. It can create Greek or English drafts from notes and translate between Greek and English using local engines, with separate fields and human approval. Quality and full release readiness are not yet verified.
 
 The intended profile is LOCAL_ONLY, with Ollama as the initial local inference provider. Originals remain separate from generated output; no automatic cloud inference or remote fallback is authorized. File access requires user authorization. Actual security and privacy properties require implementation and verification.
 
@@ -44,7 +44,7 @@ Verification on 2026-11-11: 38 Python tests passed on Windows, including mocked 
 
 ### Workspace controls and bidirectional translation
 
-Choose the language of the notes and the Writer output independently (Greek or English). Ollama supports all four combinations; output in another language includes translation and should be reviewed. Offline NLG supports Greek notes to Greek text only. An English Writer draft remains in the Writer; the Translator's English source is entered separately. Each text field displays its own word count.
+Choose the language of the notes and the Writer output independently (Greek or English). Ollama supports all four combinations; output in another language includes translation and should be reviewed. Offline NLG supports Greek → Greek and English → English, not mixed-language pairs. It preserves unrecognized fragments and has one narrowly matched English template (`Purpose: to …`). Choosing a mixed pair does not switch engines or start Ollama. An English Writer draft remains in the Writer; the Translator's English source is entered separately. Each text field displays its own word count.
 
 The interface defaults to English and dark mode. On startup, Writer selects an installed `gemma4:e4b` or `gemma4:latest` when available; otherwise choose a model. Translation defaults to Argos, which requires its Python dependency and the relevant language package. No model or package is installed automatically. The header offers Greek/English interface text, light/dark appearance, settings, help, information and a confirmed Stop Application control. Language and theme preferences are stored for the current loopback origin; because the server uses a new port when restarted, they may need to be selected again. Text is not stored in those preferences. Each column can be hidden and reopened. Drag the divider above each Writer or Translator text area, or use its arrow keys, to adjust the options panel height. The Writer and Translator have separate Ollama model selectors.
 
