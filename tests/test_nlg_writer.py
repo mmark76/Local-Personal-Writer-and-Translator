@@ -45,6 +45,15 @@ class OfflineWriterTests(unittest.TestCase):
              patch.object(server.ollama, "_request", side_effect=AssertionError("Ollama")):
             self.assertEqual(nlg_writer.generate("- Εργάζομαι τοπικά.\n- Γράφω κείμενα.")["text"], "Εργάζομαι τοπικά. Γράφω κείμενα.")
 
+    def test_english_preserves_terminology_paragraphs_and_fragments_offline(self):
+        source = ("- Purpose: to compare Method A with Method B\n"
+                  "- We measured 4 samples.\n\n- remaining questions\n  - confirm timing")
+        with patch.object(socket.socket, "connect", side_effect=AssertionError("network")):
+            self.assertEqual(nlg_writer.generate(source, "en"), {
+                "text": "The purpose is to compare Method A with Method B. We measured 4 samples.\n\n- remaining questions\n  - confirm timing",
+                "partial": True,
+            })
+
     def test_invalid_inputs(self):
         for value in (None, "", " \n ", 123, "a" * 40001):
             with self.subTest(value=str(value)[:20]), self.assertRaises(ValueError):
@@ -85,6 +94,15 @@ class OfflineWriterHttpTests(unittest.TestCase):
             status, english = self.post({"task": "translate", "engine": "argos", "text": draft["text"]})
             self.assertEqual((status, english["text"]), (200, "English"))
             translate.assert_called_once_with(draft["text"])
+
+    def test_english_nlg_and_mixed_language_rejection(self):
+        base = {"task": "write", "engine": "nlg", "text": "- The first trial ended.\n- We recorded 4 samples."}
+        with patch.object(server.ollama, "generate", side_effect=AssertionError("Ollama used")), \
+             patch.object(server.ollama, "_request", side_effect=AssertionError("Provider called")):
+            self.assertEqual(self.post({**base, "source_language": "en", "output_language": "en"}),
+                             (200, {"text": "The first trial ended. We recorded 4 samples.", "partial": False}))
+            for source, output in (("el", "en"), ("en", "el"), ("fr", "fr")):
+                self.assertEqual(self.post({**base, "source_language": source, "output_language": output})[0], 400)
 
     def test_engine_boundaries_and_session_security(self):
         with patch.object(server.nlg_writer, "generate") as generate:
