@@ -164,13 +164,13 @@ class Handler(BaseHTTPRequestHandler):
                     or (task == "translate" and engine not in ("ollama", "argos"))
                     or direction not in ("el-en", "en-el")
                     or source_language not in ("el", "en") or output_language not in ("el", "en")
-                    or (engine == "nlg" and (source_language != "el" or output_language != "el"))
+                    or (engine == "nlg" and (source_language not in ("el", "en") or source_language != output_language))
                     or (engine == "ollama" and not isinstance(model, str))):
                 raise ValueError()
         except (ValueError, UnicodeDecodeError):
             return self.respond(400, {"error": "Ελέγξτε το κείμενο και το μοντέλο."})
         if engine == "nlg":
-            return self.respond(200, nlg_writer.generate(text))
+            return self.respond(200, nlg_writer.generate(text, source_language))
         if self.path == "/api/generation-start":
             try:
                 if task == "write" and (source_language != "el" or output_language != "el"):
