@@ -52,7 +52,7 @@ el("stop-generation").addEventListener("click", async () => {
 async function generate(task, text) {
   const engine = task === "write" ? el("writer-engine").value : el("translation-engine").value;
   const model = task === "write" ? el("model").value : el("translation-model").value;
-  if (task === "write" && engine === "nlg" && !offlineWriterPair()) { status("Offline NLG: Greek → Greek or English → English only. / Offline NLG: μόνο ελληνικά → ελληνικά ή αγγλικά → αγγλικά."); return; }
+  if (task === "write" && engine === "nlg" && !offlineWriterPair()) { status("Offline NLG: μόνο ελληνικά → ελληνικά ή αγγλικά → αγγλικά. Για μεικτή γλώσσα επίλεξε Ollama."); return; }
   if (busy || !text.trim() || (engine === "ollama" && !model)) { status("Πρόσθεσε κείμενο και, για Ollama, επίλεξε μοντέλο."); return; }
   const target = task === "write" ? "draft" : "translation";
   if (el(target).value.trim() && !window.confirm(window.translateUi("Υπάρχει ήδη κείμενο σε αυτό το πεδίο. Να αντικατασταθεί;"))) return;
@@ -88,7 +88,7 @@ async function generate(task, text) {
 el("writer-engine").addEventListener("change", () => {
   el("writer-model-wrap").hidden = el("writer-engine").value === "nlg";
   el("writer-engine-hint").textContent = el("writer-engine").value === "nlg"
-    ? "Greek → Greek or English → English. Ελληνικά → ελληνικά ή αγγλικά → αγγλικά. Περιορισμένοι τοπικοί κανόνες: αναγνωρίζουν ορισμένα πρότυπα και ενώνουν ολοκληρωμένα bullets, χωρίς γενική γραμματική σύνθεση. Οι αμφίσημες σημειώσεις παραμένουν. Έλεγξε και επεξεργάσου το κείμενο."
+    ? "Ελληνικά → ελληνικά ή αγγλικά → αγγλικά. Περιορισμένοι τοπικοί κανόνες: αναγνωρίζουν ορισμένα πρότυπα και ενώνουν ολοκληρωμένα bullets, χωρίς γενική γραμματική σύνθεση. Οι αμφίσημες σημειώσεις παραμένουν. Έλεγξε και επεξεργάσου το κείμενο."
     : "Το Ollama χρησιμοποιεί το μοντέλο που επέλεξες σε αυτή τη στήλη.";
   status("");
 });
