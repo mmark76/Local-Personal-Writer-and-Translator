@@ -9,3 +9,10 @@ The owner selected a local browser interface. The prototype uses a minimal Pytho
 The prototype also offers an independent standard-library Offline NLG Writer. Its parsing, conservative formatting and paragraph grouping reside in `app/nlg_writer.py`, with no Ollama or network dependency. The server routes a write request to the selected engine; translation remains a separate choice between Ollama and Argos. The rule-based engine preserves input order, joins explicitly punctuated top-level bullets, and has limited templates for a work's purpose and an evaluation question. It leaves unrecognised or unfinished lines for human review. It does not verify grammar, infer facts or promise polished prose. Offline NLG and an installed Argos language pair can operate without Ollama. These implementation notes do not change the unresolved readiness gate.
 
 The prototype now separates Writer and Translator model selections, supports both translation directions and offers cancellable worker processes for Ollama and Argos operations. A stop request terminates the owned worker process; it cannot guarantee immediate termination of work inside the separately managed Ollama service. The interface supports English/Greek display, collapsible columns and adjustable upper/lower panel heights. Loopback addresses use dynamic ports, so browser-stored display preferences do not necessarily survive an application restart. These changes do not establish release readiness.
+
+The Windows update boundary is owned by `app/writer_update.py`. The app checks
+fixed public release metadata and uses its declared `app/VERSION` tag; a session-
+and Origin-checked explicit action opens the verified official installer only.
+Setup creates a new folder without overwriting existing files. The current
+server, text and browser session are never stopped by this action. It is not
+an in-place updater and does not establish a successful install.

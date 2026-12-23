@@ -14,6 +14,7 @@ import model_manager
 import argos_translation
 import nlg_writer
 import generation_jobs
+import writer_update
 
 STATIC = Path(__file__).resolve().parent / "static"
 TOKEN = secrets.token_urlsafe(32)
@@ -21,6 +22,7 @@ BUSY = threading.Lock()
 MODELS = model_manager.ModelManager(BUSY)
 ARGOS = argos_translation.PackageManager(BUSY)
 JOBS = generation_jobs.GenerationJobs(BUSY)
+UPDATER = writer_update.Updater()
 MAX_INPUT = 40_000
 FILES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -88,7 +90,14 @@ class Handler(BaseHTTPRequestHandler):
             filename, mime = FILES[self.path]
             return self.respond(200, (STATIC / filename).read_bytes(), mime)
         if self.path == "/api/session":
-            return self.respond(200, {"token": TOKEN})
+            return self.respond(200, {"token": TOKEN, "version": writer_update.current_version()})
+        if self.path == "/api/update":
+            if not self.allowed_token():
+                return self.respond(403, {"error": "Η αίτηση δεν επιτρέπεται."})
+            try:
+                return self.respond(200, UPDATER.status())
+            except writer_update.UpdateError as error:
+                return self.respond(503, {"error": str(error)})
         if self.path == "/api/models":
             try:
                 return self.respond(200, {"models": ollama.local_models()})
@@ -138,6 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, UnicodeDecodeError):
                 return self.respond(400, {"error": "Μη έγκυρη αίτηση."})
             return self.respond(200, {"cancelled": JOBS.cancel(body["id"])})
+        if self.path == "/api/update":
+            return self.open_update()
         if self.path == "/api/argos-install":
             return self.argos_install()
         if self.path in ("/api/model-install", "/api/model-delete"):
@@ -216,6 +227,35 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(409, {"error": str(exc)})
         except argos_translation.ArgosError as exc:
             return self.respond(400, {"error": str(exc)})
+
+    def open_update(self):
+        if self.headers.get_content_type() != "application/json":
+            return self.respond(415, {"error": "Μη έγκυρη αίτηση."})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 1024:
+                raise ValueError()
+            data = json.loads(self.rfile.read(size).decode("utf-8"))
+            if (not isinstance(data, dict) or set(data) != {"confirmed", "tag", "digest"}
+                    or data["confirmed"] is not True or not isinstance(data["tag"], str)
+                    or not isinstance(data["digest"], str)):
+                raise ValueError()
+            writer_update.version_key(data["tag"])
+            if not writer_update.DIGEST.fullmatch("sha256:" + data["digest"]):
+                raise ValueError()
+        except (ValueError, UnicodeError, writer_update.UpdateError):
+            return self.respond(400, {"error": "Μη έγκυρη αίτηση."})
+        if not BUSY.acquire(blocking=False):
+            return self.respond(409, {"error": "Μια εργασία βρίσκεται ήδη σε εξέλιξη."})
+        try:
+            UPDATER.open_setup(data["tag"], data["digest"])
+            return self.respond(200, {"opened": True})
+        except writer_update.UpdateError as error:
+            return self.respond(400, {"error": str(error)})
+        except OSError:
+            return self.respond(503, {"error": "Δεν ήταν δυνατό το άνοιγμα του εγκαταστάτη ενημέρωσης."})
+        finally:
+            BUSY.release()
 
     def model_operation(self):
         if self.headers.get_content_type() != "application/json":
