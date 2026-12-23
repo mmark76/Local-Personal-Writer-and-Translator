@@ -38,6 +38,7 @@ function setBusy(value) {
   document.querySelectorAll(".text-actions button").forEach(button => { button.disabled = value; });
   el("translate").disabled = value || !(el("translation-direction").value === "en-el" ? reverseApproved : greekDraftApproved());
   el("save").disabled = value || !finalApproved;
+  updateControls();
 }
 let stopRequested = false, activeJobId = "";
 const waitForJob = () => new Promise(resolve => setTimeout(resolve, 350));
@@ -150,6 +151,53 @@ el("theme-toggle").addEventListener("click", () => setTheme(!document.documentEl
 ["help", "info", "settings"].forEach(name => {
   el(name + "-open").addEventListener("click", () => el(name + "-dialog").showModal());
   el(name + "-close").addEventListener("click", () => el(name + "-dialog").close());
+});
+let updateCandidate = null, updateChecking = false, updateDownloading = false;
+function updateMessage(message) { el("update-status").textContent = message; }
+function updateControls() {
+  el("check-update").disabled = updateChecking || updateDownloading || !token;
+  el("update-writer").hidden = !updateCandidate;
+  el("update-writer").disabled = busy || updateChecking || updateDownloading;
+  el("stop-local").disabled = updateDownloading;
+  el("restart-local").disabled = updateDownloading;
+  el("update-label").textContent = updateDownloading ? "Λήψη…" : "Ενημέρωση";
+  el("update-version").textContent = updateCandidate?.tag || "";
+}
+async function checkWriterUpdate() {
+  if (!token || updateChecking || updateDownloading) return;
+  updateChecking = true; updateControls(); updateMessage("Έλεγχος ενημερώσεων…");
+  try {
+    const data = await api("/api/update", {headers: {"X-Session-Token": token}});
+    updateCandidate = null;
+    if (!data.supported) updateMessage("Η ενημέρωση είναι διαθέσιμη μόνο σε έκδοση Windows.");
+    else if (data.setupRunning) updateMessage("Ο εγκαταστάτης ενημέρωσης είναι ήδη ανοιχτός.");
+    else if (data.latest && data.digest) {
+      updateCandidate = {tag: data.latest, digest: data.digest};
+      updateMessage("Νεότερη έκδοση διαθέσιμη.");
+    } else updateMessage("Δεν υπάρχει νεότερη έκδοση στο κανάλι σου.");
+  } catch (error) {
+    updateCandidate = null; updateMessage(error.message);
+  } finally { updateChecking = false; updateControls(); }
+}
+el("check-update").addEventListener("click", checkWriterUpdate);
+el("update-writer").addEventListener("click", async () => {
+  if (!updateCandidate || updateChecking || updateDownloading || busy) return;
+  const candidate = updateCandidate;
+  if (!window.confirm(candidate.tag + "\n\n" + window.translateUi("Να γίνει λήψη και άνοιγμα του επίσημου, μη υπογεγραμμένου εγκαταστάτη; Επίλεξε νέο φάκελο. Η τρέχουσα εφαρμογή και τα κείμενά σου παραμένουν ανοιχτά. Αποθήκευσέ τα πριν την κλείσεις."))) return;
+  updateDownloading = true; updateControls();
+  updateMessage("Λήψη και επαλήθευση εγκαταστάτη…");
+  status("Λήψη και επαλήθευση εγκαταστάτη…");
+  try {
+    const result = await api("/api/update", {method:"POST",
+      headers:{"Content-Type":"application/json", "X-Session-Token":token},
+      body: JSON.stringify({confirmed:true, tag:candidate.tag, digest:candidate.digest})});
+    if (result.opened !== true) throw new Error(window.translateUi("Δεν ήταν δυνατό το άνοιγμα του εγκαταστάτη ενημέρωσης."));
+    updateCandidate = null;
+    updateMessage("Ο εγκαταστάτης άνοιξε. Επίλεξε νέο φάκελο και ολοκλήρωσε την εγκατάσταση. Η τρέχουσα εφαρμογή παραμένει ανοιχτή.");
+    status("Ο εγκαταστάτης άνοιξε. Επίλεξε νέο φάκελο και ολοκλήρωσε την εγκατάσταση. Η τρέχουσα εφαρμογή παραμένει ανοιχτή.");
+  } catch (error) {
+    updateMessage(error.message); status(error.message);
+  } finally { updateDownloading = false; updateControls(); }
 });
 el("stop-local").addEventListener("click", async () => {
   if (!window.confirm(window.translateUi("Να τερματιστεί η εφαρμογή; Αποθήκευσε πρώτα όσα κείμενα θέλεις να κρατήσεις."))) return;
@@ -297,4 +345,12 @@ el("save").addEventListener("click", () => {
 });
 window.addEventListener("beforeunload", event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } });
 window.refreshAvailableModels = refreshModels;
-(async () => { try { token = (await api("/api/session")).token; await refreshModels(); } catch { status("Η τοπική εφαρμογή δεν είναι διαθέσιμη."); } })();
+(async () => {
+  try {
+    const session = await api("/api/session");
+    token = session.token;
+    if (session.version) el("app-version").textContent = session.version;
+    void checkWriterUpdate();
+    await refreshModels();
+  } catch { status("Η τοπική εφαρμογή δεν είναι διαθέσιμη."); }
+})();

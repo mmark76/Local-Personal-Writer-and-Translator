@@ -51,3 +51,27 @@ The interface defaults to English and dark mode. On startup, Writer selects an i
 The Translator supports Greek → English and English → Greek. For English → Greek enter and approve an English source in the translation panel. Argos needs the corresponding installed language pair for each direction; installing a missing pair is explicit and requires internet access. Stop task terminates this application's isolated generation worker and preserves the source. An Ollama server may continue work briefly after its client disconnects. No result from a cancelled task is approved or saved automatically.
 
 StudyApp Local has a separate, optional integration under development: the user configures the trusted Writer folder in StudyApp Settings and opens it from Tools. The apps remain separate and no study text is transferred automatically. This integration requires the companion changes in the StudyApp repository; it is not present in the previously released StudyApp installation until those changes are installed separately.
+
+### Writer updates (Windows)
+
+Versioned builds display their release tag in the footer. The application checks
+recent official published GitHub releases at startup and again through **Settings
+→ Check for updates**. Alpha installations can see newer alphas or stable
+releases; stable installations see only newer stable releases. The check sends
+only the fixed public metadata request, never text or notes.
+
+If a newer release has an official setup and SHA256SUMS.txt, **Update** downloads
+the exact installer, checks both its GitHub asset digest and the published
+checksum, and opens the existing unsigned Windows setup wizard. No administrator
+elevation is requested. Choose a new installation location; setup refuses to
+overwrite an existing Writer-Translator folder. The current application remains
+open, including unsaved text, and is not changed. Save wanted text manually
+before closing it, then use Start Local Writer.bat in the new installation.
+Downloading or opening setup is not confirmation that installation succeeded.
+Older unversioned copies must be installed manually from a newer release first.
+
+Maintain app/VERSION as the exact tag for each reviewed Windows installer build
+and publish the installer with its SHA256SUMS.txt. The installer archives this
+file with the application. This safe handoff does not yet implement unattended
+in-place switching or rollback; such behavior requires a separate versioned
+launcher/installation design and Windows testing.
