@@ -253,7 +253,6 @@ el("translation-direction").addEventListener("change", () => {
   const reverse = el("translation-direction").value === "en-el";
   el("reverse-input").hidden = !reverse;
   el("argos-install").textContent = reverse ? "Εγκατάσταση αγγλικά → ελληνικά" : "Εγκατάσταση ελληνικά → αγγλικά";
-  el("translate").textContent = reverse ? "Μετάφραση στα ελληνικά →" : "Μετάφραση στα αγγλικά →";
   el("translate").disabled = busy || !(reverse ? reverseApproved : greekDraftApproved());
   translationValid = false; resetFinal();
   if (el("translation-engine").value === "argos") refreshArgos();
@@ -270,7 +269,7 @@ el("approve-source").addEventListener("click", () => {
 });
 el("approve-draft").addEventListener("click", () => {
   if (!el("draft").value.trim()) return;
-  draftApproved = true; el("translate").disabled = busy || !(el("translation-direction").value === "en-el" ? reverseApproved : greekDraftApproved()); el("draft-status").textContent = draftLanguage === "en" ? "Το αγγλικό κείμενο εγκρίθηκε." : "Εγκρίθηκε για μετάφραση."; status("");
+  draftApproved = true; el("translate").disabled = busy || !(el("translation-direction").value === "en-el" ? reverseApproved : greekDraftApproved()); el("draft-status").textContent = draftLanguage === "en" ? "Το προσχέδιο εγκρίθηκε." : "Εγκρίθηκε για μετάφραση."; status("");
 });
 el("approve-final").addEventListener("click", () => {
   if (!translationValid || !(el("translation-direction").value === "en-el" ? reverseApproved : greekDraftApproved()) || !el("translation").value.trim()) { status("Πρώτα ενέκρινε και μετάφρασε το τρέχον κείμενο."); return; }
