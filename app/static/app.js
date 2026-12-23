@@ -97,7 +97,7 @@ function offlineWriterPair() {
   const language = el("source-language").value;
   return ["el", "en"].includes(language) && language === el("output-language").value;
 }
-const columnSizes = ["minmax(250px, .92fr)", "minmax(330px, 1.17fr)", "minmax(280px, 1fr)"];
+const columnSizes = ["minmax(220px, .67fr)", "minmax(330px, 1fr)", "minmax(330px, 1fr)"];
 const columnButtons = [...document.querySelectorAll(".panel-toggle")];
 function updateColumns() {
   const desktop = window.matchMedia("(min-width: 961px)").matches;
@@ -148,8 +148,29 @@ function setTheme(light) {
 }
 try { setTheme(localStorage.getItem("writer-theme") === "light"); } catch {}
 el("theme-toggle").addEventListener("click", () => setTheme(!document.documentElement.classList.contains("light")));
+const appMenu = el("app-menu"), appMenuTrigger = appMenu.querySelector("summary");
+function closeAppMenu(restoreFocus = false) {
+  appMenu.open = false;
+  if (restoreFocus) appMenuTrigger.focus();
+}
+document.addEventListener("pointerdown", event => {
+  if (appMenu.open && !appMenu.contains(event.target)) closeAppMenu();
+});
+appMenu.addEventListener("focusout", event => {
+  if (appMenu.open && event.relatedTarget && !appMenu.contains(event.relatedTarget)) closeAppMenu();
+});
+appMenu.addEventListener("keydown", event => {
+  if (event.key === "Escape" && appMenu.open) {
+    event.preventDefault(); event.stopPropagation(); closeAppMenu(true);
+  }
+});
+[ "lang-el", "lang-en", "theme-toggle", "restart-local", "stop-local" ].forEach(id =>
+  el(id).addEventListener("click", () => closeAppMenu(true)));
 ["help", "info", "settings"].forEach(name => {
-  el(name + "-open").addEventListener("click", () => el(name + "-dialog").showModal());
+  el(name + "-open").addEventListener("click", () => {
+    closeAppMenu(true);
+    el(name + "-dialog").showModal();
+  });
   el(name + "-close").addEventListener("click", () => el(name + "-dialog").close());
 });
 let updateCandidate = null, updateChecking = false, updateDownloading = false;
