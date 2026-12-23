@@ -148,6 +148,10 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 .engine-card summary { cursor: pointer; }
 .engine-card select { width: 100%; }
 .engine-card .card-hint { margin-top: 2px; line-height: 1.35; }
+.ollama-guidance { border-left: 2px solid var(--accent-border); padding: 3px 7px; color: var(--muted); font-size: .76rem; }
+.ollama-guidance p { margin: 0 0 4px; line-height: 1.4; }
+.ollama-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.ollama-actions button { padding: 3px 6px; font-size: .72rem; }
 #argos-status { font-size: .8rem; margin: 5px 0; }
 #reverse-input:not([hidden]) { display: flex; flex-direction: column; gap: 7px; }
 #english-source { min-height: 120px; }

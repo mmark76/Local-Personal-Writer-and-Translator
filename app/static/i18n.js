@@ -1,6 +1,12 @@
 "use strict";
 (() => {
   const en = {
+    "Το Ollama δεν είναι διαθέσιμο ή δεν επιβεβαιώθηκε. Ξεκίνησέ το και ανανέωσε τα μοντέλα.":"Ollama is unavailable or could not be verified. Start Ollama, then refresh models.",
+    "Το Ollama ανταποκρίνεται, αλλά δεν βρέθηκε επιβεβαιωμένο τοπικό μοντέλο.":"Ollama responded, but no verified local model was found.",
+    "Εγκατάσταση Ollama (αν χρειάζεται)":"Install Ollama (if needed)",
+    "Εγκατάσταση μοντέλου":"Install a model",
+    "Χρήση Offline NLG":"Use Offline NLG",
+    "Χρήση Argos (εγκατεστημένο)":"Use Argos (installed)",
     "Μενού εφαρμογής":"Application menu",
     "Ενημέρωση":"Update",
     "Λήψη και άνοιγμα εγκαταστάτη":"Download and open installer",

@@ -2,6 +2,35 @@
 const el = id => document.getElementById(id);
 let token = "", busy = false, draftApproved = false, finalApproved = false, translationValid = false, reverseApproved = false, dirty = false, initialModelPending = true;
 let draftLanguage = "el", draftHasText = false;
+let ollamaState = "checking", modelsRequest = 0, argosRequest = 0, argosInstalledDirection = "";
+function renderOllamaGuidance() {
+  const needsHelp = ["unverified", "empty"].includes(ollamaState);
+  const writerSelected = el("writer-engine").value === "ollama";
+  const translatorSelected = el("translation-engine").value === "ollama";
+  el("writer-ollama-details").hidden = !writerSelected || needsHelp;
+  for (const [prefix, selected, alternative] of [
+    ["writer", writerSelected, offlineWriterPair()],
+    ["translator", translatorSelected, argosInstalledDirection === el("translation-direction").value]
+  ]) {
+    el(prefix + "-ollama-guidance").hidden = !selected || !needsHelp;
+    el(prefix + "-ollama-message").textContent = ollamaState === "empty"
+      ? "Το Ollama ανταποκρίνεται, αλλά δεν βρέθηκε επιβεβαιωμένο τοπικό μοντέλο."
+      : "Το Ollama δεν είναι διαθέσιμο ή δεν επιβεβαιώθηκε. Ξεκίνησέ το και ανανέωσε τα μοντέλα.";
+    el(prefix + "-ollama-install").hidden = ollamaState !== "unverified";
+    el(prefix + "-ollama-model").hidden = ollamaState !== "empty";
+    el(prefix + "-ollama-alternative").hidden = !alternative;
+    for (const action of ["refresh", "model", "alternative"]) el(prefix + "-ollama-" + action).disabled = busy;
+  }
+}
+for (const [prefix, engine, fallback] of [["writer", "writer-engine", "nlg"], ["translator", "translation-engine", "argos"]]) {
+  el(prefix + "-ollama-refresh").addEventListener("click", () => refreshModels());
+  el(prefix + "-ollama-model").addEventListener("click", () => el("manage-models").click());
+  el(prefix + "-ollama-alternative").addEventListener("click", () => {
+    el(engine).value = fallback;
+    el(engine).dispatchEvent(new Event("change"));
+  });
+}
+for (const id of ["source-language", "output-language"]) el(id).addEventListener("change", renderOllamaGuidance);
 const greekDraftApproved = () => draftApproved && draftLanguage === "el";
 const status = message => { el("status").textContent = message; };
 
@@ -12,10 +41,13 @@ async function api(path, options) {
   return data;
 }
 async function refreshModels() {
+  const request = ++modelsRequest;
   try {
     const selectors = [el("model"), el("translation-model")];
-    const previous = selectors.map(select => select.value);
     const data = await api("/api/models");
+    if (request !== modelsRequest) return;
+    if (!Array.isArray(data.models)) throw new Error(window.translateUi("Δεν ήταν δυνατή η ανάγνωση των μοντέλων."));
+    const previous = selectors.map(select => select.value);
     selectors.forEach((select, index) => {
       select.replaceChildren(new Option("Επίλεξε μοντέλο", ""));
       data.models.forEach(model => select.add(new Option(model, model)));
@@ -26,8 +58,18 @@ async function refreshModels() {
       }
     });
     initialModelPending = false;
+    ollamaState = data.models.length ? "ready" : "empty";
     status(!data.models.length ? "Δεν βρέθηκαν τοπικά μοντέλα Ollama." : el("model").value ? "Επιλέχθηκε το τοπικό μοντέλο Writer." : "Επίλεξε ένα εγκατεστημένο τοπικό μοντέλο.");
-  } catch (err) { status(err.message); }
+  } catch (err) {
+    if (request !== modelsRequest) return;
+    ollamaState = "unverified";
+    if (initialModelPending) {
+      for (const select of [el("model"), el("translation-model")]) select.replaceChildren(new Option("Επίλεξε μοντέλο", ""));
+    }
+    if (el("writer-engine").value === "ollama" || el("translation-engine").value === "ollama") status(err.message);
+  }
+  renderOllamaGuidance();
+  if (ollamaState !== "ready" && el("translation-engine").value === "ollama") void refreshArgos();
 }
 function resetFinal() { finalApproved = false; el("save").disabled = true; el("final-status").textContent = "Η μετάφραση χρειάζεται τον έλεγχό σου."; }
 function resetDraft() { draftApproved = false; translationValid = false; el("translate").disabled = true; el("draft-status").textContent = "Το προσχέδιο χρειάζεται τον έλεγχό σου."; resetFinal(); }
@@ -39,6 +81,7 @@ function setBusy(value) {
   el("translate").disabled = value || !(el("translation-direction").value === "en-el" ? reverseApproved : greekDraftApproved());
   el("save").disabled = value || !finalApproved;
   updateControls();
+  renderOllamaGuidance();
 }
 let stopRequested = false, activeJobId = "";
 const waitForJob = () => new Promise(resolve => setTimeout(resolve, 350));
@@ -92,6 +135,7 @@ el("writer-engine").addEventListener("change", () => {
     ? "Ελληνικά → ελληνικά ή αγγλικά → αγγλικά. Περιορισμένοι τοπικοί κανόνες: αναγνωρίζουν ορισμένα πρότυπα και ενώνουν ολοκληρωμένα bullets, χωρίς γενική γραμματική σύνθεση. Οι αμφίσημες σημειώσεις παραμένουν. Έλεγξε και επεξεργάσου το κείμενο."
     : "Το Ollama χρησιμοποιεί το μοντέλο που επέλεξες σε αυτή τη στήλη.";
   status("");
+  renderOllamaGuidance();
 });
 function offlineWriterPair() {
   const language = el("source-language").value;
@@ -276,9 +320,14 @@ function updateWordCount(id) {
 });
 let argosPolling = false;
 async function refreshArgos() {
+  const request = ++argosRequest;
+  const direction = el("translation-direction").value;
+  argosInstalledDirection = "";
+  renderOllamaGuidance();
   try {
-    const direction = el("translation-direction").value;
     const data = await api(direction === "en-el" ? "/api/argos-status?direction=en-el" : "/api/argos-status");
+    if (request !== argosRequest || direction !== el("translation-direction").value) return;
+    argosInstalledDirection = data.available && data.installed ? direction : "";
     const job = data.job;
     el("argos-install").hidden = !data.available || data.installed || job.state === "running";
     el("argos-status").textContent = job.state === "running" || job.state === "failed" ? job.status :
@@ -288,14 +337,19 @@ async function refreshArgos() {
       argosPolling = true;
       setTimeout(async () => { argosPolling = false; await refreshArgos(); }, 1500);
     }
-  } catch { el("argos-status").textContent = "Δεν ήταν δυνατός ο έλεγχος του Argos."; }
+  } catch {
+    if (request !== argosRequest) return;
+    el("argos-status").textContent = "Δεν ήταν δυνατός ο έλεγχος του Argos.";
+  }
+  renderOllamaGuidance();
 }
 el("translation-engine").addEventListener("change", () => {
   const argos = el("translation-engine").value === "argos";
   el("argos-controls").hidden = !argos;
   el("translation-model-wrap").hidden = argos;
   el("engine-hint").textContent = argos ? "Το Argos μεταφράζει χωρίς μοντέλο Ollama." : "Το Ollama χρησιμοποιεί το μοντέλο που επέλεξες σε αυτή τη στήλη.";
-  if (argos) refreshArgos();
+  renderOllamaGuidance();
+  if (argos || ["unverified", "empty"].includes(ollamaState)) refreshArgos();
 });
 el("translation-engine").dispatchEvent(new Event("change"));
 el("argos-refresh").addEventListener("click", refreshArgos);
@@ -324,7 +378,8 @@ el("translation-direction").addEventListener("change", () => {
   el("argos-install").textContent = reverse ? "Εγκατάσταση αγγλικά → ελληνικά" : "Εγκατάσταση ελληνικά → αγγλικά";
   el("translate").disabled = busy || !(reverse ? reverseApproved : greekDraftApproved());
   translationValid = false; resetFinal();
-  if (el("translation-engine").value === "argos") refreshArgos();
+  renderOllamaGuidance();
+  if (el("translation-engine").value === "argos" || ["unverified", "empty"].includes(ollamaState)) refreshArgos();
 });
 el("english-source").addEventListener("input", () => {
   dirty = true; reverseApproved = false; translationValid = false; resetFinal();
