@@ -11,7 +11,7 @@ class ActionButtonParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.active_id = None
-        self.labels = {"write": [], "translate": []}
+        self.labels = {"write": [], "translate": [], "refresh": []}
 
     def handle_starttag(self, tag, attrs):
         button_id = dict(attrs).get("id")
@@ -36,6 +36,8 @@ class WriterLabelTests(unittest.TestCase):
         translations = (STATIC / "i18n.js").read_text(encoding="utf-8")
         self.assertIn('"Δημιουργία κειμένου":"Generate text"', translations)
         self.assertIn('"Μετάφραση":"Translate"', translations)
+        self.assertEqual("".join(parser.labels["refresh"]).strip(), "Ανανέωση μοντέλων")
+        self.assertIn('"Ανανέωση μοντέλων":"Refresh models"', translations)
         self.assertNotIn('"Generate Greek text"', translations)
 
     def test_direction_change_does_not_replace_translation_button_label(self):
