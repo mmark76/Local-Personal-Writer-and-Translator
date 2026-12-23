@@ -75,3 +75,18 @@ and publish the installer with its SHA256SUMS.txt. The installer archives this
 file with the application. This safe handoff does not yet implement unattended
 in-place switching or rollback; such behavior requires a separate versioned
 launcher/installation design and Windows testing.
+
+### Reviewed Windows alpha release
+
+The **Verify Writer Windows installer** GitHub Actions workflow runs Python
+tests (including the Windows installation tests), JavaScript syntax checks,
+and builds the installer. It verifies the compiled setup UI, extraction of
+every committed payload file, exact installed version and refusal to overwrite.
+After review and merge, open **Actions → Publish reviewed Writer alpha release
+→ Run workflow** on main and enter the full reviewed main SHA. The release
+workflow repeats the verification on Windows, rejects existing tags/releases
+or changed main, then uploads the setup and checksum as a draft. It verifies
+both asset digests before publishing the unsigned prerelease. It never replaces
+an existing release. If validation or publication fails after draft creation,
+inspect the incomplete draft before taking any corrective action; do not
+overwrite an existing published release. Update app/VERSION for the next alpha.
