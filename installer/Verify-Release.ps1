@@ -32,13 +32,25 @@ $parent = Join-Path $OutputDirectory 'verification'
 New-Item -ItemType Directory -Path $parent | Out-Null
 if ((Invoke-VerifiedSetup "--verify-dir `"$parent`"") -ne 0) { throw 'Compiled setup extraction failed.' }
 $target = Join-Path $parent 'Writer-Translator'
+# Compare the actual installed bytes against the exact embedded input archive.
+# Git for Windows can convert LF to CRLF during git archive; also compare the
+# canonical Git blob using the same path filters, not a raw working-tree hash.
+$stages = @(Get-ChildItem -LiteralPath $OutputDirectory -Directory -Filter 'writer-setup-build-*')
+if ($stages.Count -ne 1) { throw 'Expected exactly one build staging directory.' }
+$archive = Join-Path $stages[0].FullName 'payload.zip'
+$archiveCheck = Join-Path $OutputDirectory 'archive-check'
+Expand-Archive -LiteralPath $archive -DestinationPath $archiveCheck
+$archiveTarget = Join-Path $archiveCheck 'Writer-Translator'
 $files = & git -C $repo ls-tree -r --name-only $SourceRef -- 'Start Local Writer.bat' app requirements-argos.txt README.md
 if ($LASTEXITCODE -ne 0) { throw 'Unable to list committed payload.' }
 foreach ($file in $files) {
     $expected = & git -C $repo rev-parse "${SourceRef}:$file"
     if ($LASTEXITCODE -ne 0) { throw "Missing committed payload: $file" }
-    $actual = & git -C $repo hash-object --no-filters (Join-Path $target $file)
-    if ($LASTEXITCODE -ne 0 -or $expected -cne $actual) { throw "Installed payload differs: $file" }
+    $actual = & git -C $repo hash-object "--path=$file" (Join-Path $target $file)
+    if ($LASTEXITCODE -ne 0 -or $expected -cne $actual) { throw "Installed source differs: $file" }
+    $installedHash = (Get-FileHash -LiteralPath (Join-Path $target $file) -Algorithm SHA256).Hash
+    $archiveHash = (Get-FileHash -LiteralPath (Join-Path $archiveTarget $file) -Algorithm SHA256).Hash
+    if ($installedHash -cne $archiveHash) { throw "Installed payload bytes differ from package: $file" }
 }
 if ((Get-ChildItem -LiteralPath $target -Recurse -File -Force).Count -ne $files.Count) { throw 'Unexpected payload file count.' }
 if ((Get-Content -LiteralPath (Join-Path $target 'app/VERSION') -Raw).Trim() -cne $tag) { throw 'Installed version does not match the reviewed tag.' }
